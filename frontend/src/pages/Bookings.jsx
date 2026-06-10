@@ -12,6 +12,7 @@ function Bookings() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [selectedSchedule, setSelectedSchedule] = useState(null)
+  const [editingMemberId, setEditingMemberId] = useState(null)
   const [form] = Form.useForm()
 
   const loadData = async () => {
@@ -45,6 +46,7 @@ function Bookings() {
 
   const handleEdit = (record) => {
     setEditingId(record.id)
+    setEditingMemberId(record.member_id)
     form.setFieldsValue({
       schedule_id: record.schedule_id,
       status: record.status,
@@ -288,17 +290,51 @@ function Bookings() {
 
           {editingId && (
             <>
-              <Form.Item label="新排课" name="schedule_id">
+              <Form.Item label="新排课" name="schedule_id" tooltip="选择新排课后将自动校验骑手与马匹匹配">
                 <Select
                   placeholder="留空则不修改排课"
                   allowClear
                   options={availableSchedules.filter(s => s.id !== editingId).map(s => ({
                     value: s.id,
-                    label: `${s.course?.name} | ${dayjs(s.date).format('MM-DD')} ${s.start_time}-${s.end_time} | ${s.horse?.name}`,
+                    label: `${s.course?.name} | ${dayjs(s.date).format('MM-DD')} ${s.start_time}-${s.end_time} | ${s.horse?.name}(${s.horse?.level})`,
                   }))}
                   onChange={handleScheduleChange}
                 />
               </Form.Item>
+
+              {form.getFieldValue('schedule_id') && editingMemberId && form.getFieldValue('schedule_id') !== (data.find(b => b.id === editingId)?.schedule_id) && (() => {
+                const issues = checkMatch(
+                  schedules.find(s => s.id === form.getFieldValue('schedule_id')),
+                  editingMemberId
+                )
+                const member = memberMap[editingMemberId]
+                if (!issues || issues.length === 0) {
+                  return (
+                    <Alert
+                      type="success"
+                      showIcon
+                      message={`骑手 ${member?.name} 与马匹等级匹配`}
+                      description="该会员的经验等级满足新排课的马匹要求，可以正常改期。"
+                      style={{ marginBottom: 16 }}
+                    />
+                  )
+                }
+                return (
+                  <Alert
+                    type="error"
+                    showIcon
+                    icon={<WarningOutlined />}
+                    message="骑手与马匹不匹配，改期将被拒绝"
+                    description={
+                      <ul style={{ margin: 0, paddingLeft: 18 }}>
+                        {issues.map((iss, i) => <li key={i}>{iss}</li>)}
+                      </ul>
+                    }
+                    style={{ marginBottom: 16 }}
+                  />
+                )
+              })()}
+
               <Form.Item label="状态" name="status" initialValue="confirmed">
                 <Select options={[
                   { value: 'confirmed', label: '已确认' },

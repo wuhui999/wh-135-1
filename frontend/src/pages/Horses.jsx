@@ -36,7 +36,12 @@ function Horses() {
 
   const handleEdit = (record) => {
     setEditingId(record.id)
-    form.setFieldsValue(record)
+    form.setFieldsValue({
+      ...record,
+      forbidden_rider_types: record.forbidden_rider_types
+        ? record.forbidden_rider_types.split(',').filter(Boolean)
+        : [],
+    })
     setModalOpen(true)
   }
 
@@ -53,11 +58,17 @@ function Horses() {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields()
+      const payload = {
+        ...values,
+        forbidden_rider_types: Array.isArray(values.forbidden_rider_types)
+          ? values.forbidden_rider_types.join(',')
+          : values.forbidden_rider_types,
+      }
       if (editingId) {
-        await horsesApi.update(editingId, values)
+        await horsesApi.update(editingId, payload)
         message.success('更新成功')
       } else {
-        await horsesApi.create(values)
+        await horsesApi.create(payload)
         message.success('创建成功')
       }
       setModalOpen(false)
@@ -77,6 +88,12 @@ function Horses() {
     resting: '休息中',
   }
 
+  const riderTypeMap = {
+    beginner: '初级骑手',
+    intermediate: '中级骑手',
+    advanced: '高级骑手',
+  }
+
   const columns = [
     { title: 'ID', dataIndex: 'id', width: 60 },
     { title: '马匹名称', dataIndex: 'name', width: 120 },
@@ -94,8 +111,8 @@ function Horses() {
       width: 160,
       render: (v) => v ? (
         <Space>
-          {v.split(',').map(t => (
-            <Tag key={t} color="red">{t}</Tag>
+          {v.split(',').filter(Boolean).map(t => (
+            <Tag key={t} color="red">{riderTypeMap[t] || t}</Tag>
           ))}
         </Space>
       ) : '-',

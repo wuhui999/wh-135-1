@@ -126,9 +126,10 @@ function HorseDetail() {
           <Descriptions.Item label="禁忌骑手类型" span={3}>
             {horse.forbidden_rider_types ? (
               <Space>
-                {horse.forbidden_rider_types.split(',').filter(Boolean).map(t => (
-                  <Tag key={t} color="red">{t}</Tag>
-                ))}
+                {horse.forbidden_rider_types.split(',').filter(Boolean).map(t => {
+                  const riderTypeMap = { beginner: '初级骑手', intermediate: '中级骑手', advanced: '高级骑手' }
+                  return <Tag key={t} color="red">{riderTypeMap[t] || t}</Tag>
+                })}
               </Space>
             ) : '无'}
           </Descriptions.Item>

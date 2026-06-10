@@ -27,7 +27,8 @@ def get_due_maintenance(db: Session = Depends(get_db)):
     upcoming = today + timedelta(days=7)
 
     records = db.query(Maintenance).filter(
-        Maintenance.next_due_date != None
+        Maintenance.next_due_date != None,
+        Maintenance.status != "completed"
     ).all()
 
     results = []
@@ -37,7 +38,8 @@ def get_due_maintenance(db: Session = Depends(get_db)):
             r.status = "overdue"
             results.append(r)
         elif due_date <= upcoming:
-            results.append(r)
+            if r.status != "completed":
+                results.append(r)
 
     db.commit()
     return results
