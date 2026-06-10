@@ -3,14 +3,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional
 from database import get_db
-from models import Maintenance, Horse
+from models import Maintenance, Horse, User
 from schemas import MaintenanceCreate, MaintenanceUpdate, MaintenanceResponse
+from auth import require_permission
 
 router = APIRouter(prefix="/api/maintenance", tags=["maintenance"])
 
 
 @router.post("", response_model=MaintenanceResponse)
-def create_maintenance(data: MaintenanceCreate, db: Session = Depends(get_db)):
+def create_maintenance(
+    data: MaintenanceCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("maintenance", "create"))
+):
     horse = db.query(Horse).filter(Horse.id == data.horse_id).first()
     if not horse:
         raise HTTPException(status_code=404, detail="马匹不存在")
@@ -22,7 +27,10 @@ def create_maintenance(data: MaintenanceCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/due", response_model=list[MaintenanceResponse])
-def get_due_maintenance(db: Session = Depends(get_db)):
+def get_due_maintenance(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("maintenance", "due"))
+):
     today = datetime.utcnow().date()
     upcoming = today + timedelta(days=7)
 
@@ -50,7 +58,8 @@ def list_maintenance(
     horse_id: Optional[int] = None,
     type: Optional[str] = None,
     status: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("maintenance", "list"))
 ):
     query = db.query(Maintenance)
     if horse_id:
@@ -63,7 +72,11 @@ def list_maintenance(
 
 
 @router.get("/{record_id}", response_model=MaintenanceResponse)
-def get_maintenance(record_id: int, db: Session = Depends(get_db)):
+def get_maintenance(
+    record_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("maintenance", "get"))
+):
     record = db.query(Maintenance).filter(Maintenance.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="维护记录不存在")
@@ -71,7 +84,12 @@ def get_maintenance(record_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{record_id}", response_model=MaintenanceResponse)
-def update_maintenance(record_id: int, data: MaintenanceUpdate, db: Session = Depends(get_db)):
+def update_maintenance(
+    record_id: int,
+    data: MaintenanceUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("maintenance", "update"))
+):
     record = db.query(Maintenance).filter(Maintenance.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="维护记录不存在")

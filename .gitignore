@@ -37,3 +37,10 @@ frontend/node_modules/.vite/
 
 # Database (regenerate via seed.py)
 *.db
+
+# Debug / test scripts
+debug_*.py
+debug_*.txt
+test_jwt*.py
+test_permissions.py
+test_jwt_output.txt

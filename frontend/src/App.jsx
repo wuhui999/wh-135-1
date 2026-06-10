@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
+import React, { useState, useMemo, useEffect } from 'react'
+import { Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { Layout, Menu, message } from 'antd'
 import {
   DashboardOutlined,
@@ -21,6 +21,8 @@ import Maintenance from './pages/Maintenance.jsx'
 import Users from './pages/Users.jsx'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import { getFilteredMenus, canAccessRoute, getUserRole, getCurrentUser } from './utils/permissions.js'
+import { clearAuthToken } from './api/index.js'
 
 const { Header, Sider, Content } = Layout
 
@@ -34,6 +36,14 @@ const menuItems = [
   { key: '/users', icon: <TeamOutlined />, label: '用户管理' },
 ]
 
+function ProtectedRoute({ children, role, path }) {
+  if (!canAccessRoute(role, path)) {
+    message.error('您无权访问该页面')
+    return <Navigate to="/dashboard" replace />
+  }
+  return children
+}
+
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -41,6 +51,35 @@ function App() {
     const saved = localStorage.getItem('currentUser')
     return saved ? JSON.parse(saved) : null
   })
+
+  const userRole = currentUser?.role
+
+  const filteredMenus = useMemo(() => {
+    if (!userRole) return []
+    return getFilteredMenus(userRole, menuItems)
+  }, [userRole])
+
+  useEffect(() => {
+    const user = getCurrentUser()
+    if (user && user.token && !currentUser) {
+      setCurrentUser(user)
+    }
+  }, [currentUser])
+
+  useEffect(() => {
+    if (!currentUser && location.pathname !== '/login') {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    if (currentUser && location.pathname !== '/login') {
+      const path = location.pathname.startsWith('/horses/') ? '/horses' : location.pathname
+      if (!canAccessRoute(userRole, path)) {
+        message.error('您无权访问该页面')
+        navigate('/dashboard', { replace: true })
+      }
+    }
+  }, [location.pathname, currentUser, userRole, navigate])
 
   const handleLogin = (user) => {
     setCurrentUser(user)
@@ -51,16 +90,16 @@ function App() {
 
   const handleLogout = () => {
     setCurrentUser(null)
-    localStorage.removeItem('currentUser')
+    clearAuthToken()
     message.success('已退出登录')
     navigate('/login')
   }
 
-  if (!currentUser && location.pathname !== '/login') {
+  if (location.pathname === '/login') {
     return <Login onLogin={handleLogin} />
   }
 
-  if (location.pathname === '/login') {
+  if (!currentUser) {
     return <Login onLogin={handleLogin} />
   }
 
@@ -89,8 +128,8 @@ function App() {
         <Menu
           theme="dark"
           mode="inline"
-          selectedKeys={[location.pathname]}
-          items={menuItems.map(item => ({
+          selectedKeys={[location.pathname.startsWith('/horses/') ? '/horses' : location.pathname]}
+          items={filteredMenus.map(item => ({
             ...item,
             label: <Link to={item.key}>{item.label}</Link>,
           }))}
@@ -134,15 +173,29 @@ function App() {
         <Content style={{ margin: 0, background: '#f0f2f5' }}>
           <div className="page-container">
             <Routes>
-              <Route path="/" element={<Dashboard />} />
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/horses" element={<Horses />} />
-              <Route path="/horses/:id" element={<HorseDetail />} />
-              <Route path="/health" element={<Health />} />
-              <Route path="/schedules" element={<Schedules />} />
-              <Route path="/bookings" element={<Bookings />} />
-              <Route path="/maintenance" element={<Maintenance />} />
-              <Route path="/users" element={<Users />} />
+              <Route path="/horses" element={
+                <ProtectedRoute role={userRole} path="/horses"><Horses /></ProtectedRoute>
+              } />
+              <Route path="/horses/:id" element={
+                <ProtectedRoute role={userRole} path="/horses"><HorseDetail /></ProtectedRoute>
+              } />
+              <Route path="/health" element={
+                <ProtectedRoute role={userRole} path="/health"><Health /></ProtectedRoute>
+              } />
+              <Route path="/schedules" element={
+                <ProtectedRoute role={userRole} path="/schedules"><Schedules /></ProtectedRoute>
+              } />
+              <Route path="/bookings" element={
+                <ProtectedRoute role={userRole} path="/bookings"><Bookings /></ProtectedRoute>
+              } />
+              <Route path="/maintenance" element={
+                <ProtectedRoute role={userRole} path="/maintenance"><Maintenance /></ProtectedRoute>
+              } />
+              <Route path="/users" element={
+                <ProtectedRoute role={userRole} path="/users"><Users /></ProtectedRoute>
+              } />
               <Route path="/login" element={<Login onLogin={handleLogin} />} />
             </Routes>
           </div>

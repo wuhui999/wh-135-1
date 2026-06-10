@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Table, Button, Space, Tag, Modal, Form, Input, Select, message, Popconfirm } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons'
 import { horsesApi } from '../api'
+import { hasPermission, getUserRole } from '../utils/permissions.js'
 
 function Horses() {
   const navigate = useNavigate()
@@ -11,6 +12,11 @@ function Horses() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form] = Form.useForm()
+
+  const role = getUserRole()
+  const canCreate = hasPermission(role, 'horses', 'create')
+  const canUpdate = hasPermission(role, 'horses', 'update')
+  const canDelete = hasPermission(role, 'horses', 'delete')
 
   const loadData = async () => {
     setLoading(true)
@@ -133,12 +139,16 @@ function Horses() {
           <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/horses/${record.id}`)}>
             详情
           </Button>
-          <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
-            编辑
-          </Button>
-          <Popconfirm title="确定删除?" onConfirm={() => handleDelete(record.id)}>
-            <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
-          </Popconfirm>
+          {canUpdate && (
+            <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
+              编辑
+            </Button>
+          )}
+          {canDelete && (
+            <Popconfirm title="确定删除?" onConfirm={() => handleDelete(record.id)}>
+              <Button size="small" danger icon={<DeleteOutlined />}>删除</Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },

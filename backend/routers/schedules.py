@@ -5,6 +5,7 @@ from typing import Optional
 from database import get_db
 from models import Schedule, Horse, RestPeriod, Course, User
 from schemas import ScheduleCreate, ScheduleUpdate, ScheduleResponse
+from auth import require_permission, get_current_user
 
 router = APIRouter(prefix="/api/schedules", tags=["schedules"])
 
@@ -62,7 +63,11 @@ def _build_schedule_response(schedule: Schedule, db: Session) -> dict:
 
 
 @router.post("", response_model=ScheduleResponse)
-def create_schedule(schedule_data: ScheduleCreate, db: Session = Depends(get_db)):
+def create_schedule(
+    schedule_data: ScheduleCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("schedules", "create"))
+):
     _check_schedule_conflicts(
         db, schedule_data.horse_id, schedule_data.date,
         schedule_data.start_time, schedule_data.end_time
@@ -89,7 +94,8 @@ def list_schedules(
     date: Optional[str] = None,
     course_id: Optional[int] = None,
     horse_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("schedules", "list"))
 ):
     query = db.query(Schedule)
     if date:
@@ -108,7 +114,11 @@ def list_schedules(
 
 
 @router.get("/{schedule_id}", response_model=ScheduleResponse)
-def get_schedule(schedule_id: int, db: Session = Depends(get_db)):
+def get_schedule(
+    schedule_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("schedules", "get"))
+):
     schedule = db.query(Schedule).filter(Schedule.id == schedule_id).first()
     if not schedule:
         raise HTTPException(status_code=404, detail="排课不存在")
@@ -116,7 +126,12 @@ def get_schedule(schedule_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{schedule_id}", response_model=ScheduleResponse)
-def update_schedule(schedule_id: int, schedule_data: ScheduleUpdate, db: Session = Depends(get_db)):
+def update_schedule(
+    schedule_id: int,
+    schedule_data: ScheduleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("schedules", "update"))
+):
     schedule = db.query(Schedule).filter(Schedule.id == schedule_id).first()
     if not schedule:
         raise HTTPException(status_code=404, detail="排课不存在")
@@ -140,7 +155,11 @@ def update_schedule(schedule_id: int, schedule_data: ScheduleUpdate, db: Session
 
 
 @router.delete("/{schedule_id}")
-def delete_schedule(schedule_id: int, db: Session = Depends(get_db)):
+def delete_schedule(
+    schedule_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("schedules", "delete"))
+):
     schedule = db.query(Schedule).filter(Schedule.id == schedule_id).first()
     if not schedule:
         raise HTTPException(status_code=404, detail="排课不存在")

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Form, Input, Select, Button, Card, message } from 'antd'
-import { usersApi } from '../api'
+import { usersApi, setAuthToken } from '../api'
 
 function Login({ onLogin }) {
   const [loading, setLoading] = useState(false)
@@ -9,6 +9,10 @@ function Login({ onLogin }) {
     setLoading(true)
     try {
       const user = await usersApi.login(values)
+      if (user.token) {
+        setAuthToken(user.token)
+        localStorage.setItem('currentUser', JSON.stringify(user))
+      }
       onLogin(user)
     } catch (err) {
       message.error(err.message)

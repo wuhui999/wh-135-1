@@ -28,6 +28,7 @@ class UserResponse(BaseModel):
     name: str
     phone: Optional[str]
     experience_level: Optional[str]
+    token: Optional[str] = None
     created_at: datetime
 
     class Config:

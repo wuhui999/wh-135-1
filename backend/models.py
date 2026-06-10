@@ -14,6 +14,7 @@ class User(Base):
     name = Column(String(100), nullable=False)
     phone = Column(String(20))
     experience_level = Column(String(20))
+    token = Column(String(255), unique=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     bookings = relationship("Booking", back_populates="member")

@@ -3,6 +3,7 @@ import { Table, Button, Space, Tag, Modal, Form, Select, Input, DatePicker, mess
 import { PlusOutlined, EditOutlined, DeleteOutlined, SwapOutlined, WarningOutlined } from '@ant-design/icons'
 import { bookingsApi, schedulesApi, usersApi } from '../api'
 import dayjs from 'dayjs'
+import { hasPermission, getUserRole, getCurrentUser } from '../utils/permissions.js'
 
 function Bookings() {
   const [data, setData] = useState([])
@@ -14,6 +15,13 @@ function Bookings() {
   const [selectedSchedule, setSelectedSchedule] = useState(null)
   const [editingMemberId, setEditingMemberId] = useState(null)
   const [form] = Form.useForm()
+
+  const role = getUserRole()
+  const currentUser = getCurrentUser()
+  const canCreate = hasPermission(role, 'bookings', 'create')
+  const canUpdate = hasPermission(role, 'bookings', 'update')
+  const canDelete = hasPermission(role, 'bookings', 'delete')
+  const isMember = role === 'member'
 
   const loadData = async () => {
     setLoading(true)
@@ -41,6 +49,9 @@ function Bookings() {
     setEditingId(null)
     setSelectedSchedule(null)
     form.resetFields()
+    if (isMember) {
+      form.setFieldsValue({ member_id: currentUser.id })
+    }
     setModalOpen(true)
   }
 
@@ -80,7 +91,7 @@ function Bookings() {
       } else {
         await bookingsApi.create({
           schedule_id: values.schedule_id,
-          member_id: values.member_id,
+          member_id: isMember ? currentUser.id : values.member_id,
           notes: values.notes,
         })
         message.success('预约成功')
@@ -172,8 +183,10 @@ function Bookings() {
       title: '操作', key: 'actions', width: 180, fixed: 'right',
       render: (_, record) => (
         <Space size="small">
-          <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>改期</Button>
-          {record.status !== 'cancelled' && (
+          {canUpdate && (
+            <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>改期</Button>
+          )}
+          {canDelete && record.status !== 'cancelled' && (
             <Popconfirm
               title="确定取消此预约?"
               onConfirm={async () => {
@@ -198,9 +211,11 @@ function Bookings() {
     <div>
       <div className="page-header">
         <div className="page-title">预约管理</div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          新增预约
-        </Button>
+        {canCreate && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            新增预约
+          </Button>
+        )}
       </div>
 
       <div className="card-section">
@@ -224,19 +239,21 @@ function Bookings() {
         <Form form={form} layout="vertical">
           {!editingId && (
             <>
-              <Form.Item
-                label="会员"
-                name="member_id"
-                rules={[{ required: true, message: '请选择会员' }]}
-              >
-                <Select
-                  placeholder="选择会员"
-                  options={members.map(m => ({
-                    value: m.id,
-                    label: `${m.name} - 经验等级: ${m.experience_level || '未设置'}`,
-                  }))}
-                />
-              </Form.Item>
+              {!isMember && (
+                <Form.Item
+                  label="会员"
+                  name="member_id"
+                  rules={[{ required: true, message: '请选择会员' }]}
+                >
+                  <Select
+                    placeholder="选择会员"
+                    options={members.map(m => ({
+                      value: m.id,
+                      label: `${m.name} - 经验等级: ${m.experience_level || '未设置'}`,
+                    }))}
+                  />
+                </Form.Item>
+              )}
 
               <Form.Item
                 label="排课"

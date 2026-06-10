@@ -4,6 +4,7 @@ import { Table, Button, Space, Tag, Modal, Form, Input, InputNumber, DatePicker,
 import { PlusOutlined, EyeOutlined } from '@ant-design/icons'
 import { healthApi, horsesApi } from '../api'
 import dayjs from 'dayjs'
+import { hasPermission, getUserRole } from '../utils/permissions.js'
 
 function Health() {
   const navigate = useNavigate()
@@ -15,6 +16,10 @@ function Health() {
   const [selectedRecord, setSelectedRecord] = useState(null)
   const [form] = Form.useForm()
   const [restForm] = Form.useForm()
+
+  const role = getUserRole()
+  const canCreate = hasPermission(role, 'health', 'create')
+  const canRest = hasPermission(role, 'health', 'rest')
 
   const loadData = async () => {
     setLoading(true)
@@ -110,9 +115,11 @@ function Health() {
           >
             马匹详情
           </Button>
-          <Button size="small" type="primary" onClick={() => handleSetRest(record)}>
-            设置休息
-          </Button>
+          {canRest && (
+            <Button size="small" type="primary" onClick={() => handleSetRest(record)}>
+              设置休息
+            </Button>
+          )}
         </Space>
       ),
     },

@@ -3,6 +3,7 @@ import { Table, Button, Space, Tag, Modal, Form, Select, DatePicker, Input, mess
 import { PlusOutlined, EditOutlined, CheckCircleOutlined, ToolOutlined, ClockCircleOutlined, WarningOutlined } from '@ant-design/icons'
 import { maintenanceApi, horsesApi } from '../api'
 import dayjs from 'dayjs'
+import { hasPermission, getUserRole } from '../utils/permissions.js'
 
 function Maintenance() {
   const [allRecords, setAllRecords] = useState([])
@@ -12,6 +13,11 @@ function Maintenance() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form] = Form.useForm()
+
+  const role = getUserRole()
+  const canCreate = hasPermission(role, 'maintenance', 'create')
+  const canUpdate = hasPermission(role, 'maintenance', 'update')
+  const canDue = hasPermission(role, 'maintenance', 'due')
 
   const loadData = async () => {
     setLoading(true)
@@ -167,7 +173,7 @@ function Maintenance() {
         title: '操作', key: 'actions', width: 180, fixed: 'right',
         render: (_, record) => (
           <Space size="small">
-            {record.status !== 'completed' && (
+            {record.status !== 'completed' && canUpdate && (
               <Button
                 size="small"
                 type="primary"
@@ -177,7 +183,9 @@ function Maintenance() {
                 完成
               </Button>
             )}
-            <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>编辑</Button>
+            {canUpdate && (
+              <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>编辑</Button>
+            )}
           </Space>
         ),
       })

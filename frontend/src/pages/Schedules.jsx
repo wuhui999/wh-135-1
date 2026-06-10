@@ -3,6 +3,7 @@ import { Table, Button, Space, Tag, Modal, Form, Select, DatePicker, TimePicker,
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import { schedulesApi, horsesApi, usersApi, coursesApi } from '../api'
 import dayjs from 'dayjs'
+import { hasPermission, getUserRole } from '../utils/permissions.js'
 
 function Schedules() {
   const [data, setData] = useState([])
@@ -13,6 +14,11 @@ function Schedules() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form] = Form.useForm()
+
+  const role = getUserRole()
+  const canCreate = hasPermission(role, 'schedules', 'create')
+  const canUpdate = hasPermission(role, 'schedules', 'update')
+  const canDelete = hasPermission(role, 'schedules', 'delete')
 
   const loadData = async () => {
     setLoading(true)
@@ -147,9 +153,11 @@ function Schedules() {
     <div>
       <div className="page-header">
         <div className="page-title">课程排班管理</div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          新增排课
-        </Button>
+        {canCreate && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            新增排课
+          </Button>
+        )}
       </div>
 
       <div className="card-section">

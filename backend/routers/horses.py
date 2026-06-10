@@ -2,14 +2,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional
 from database import get_db
-from models import Horse
+from models import Horse, User
 from schemas import HorseCreate, HorseUpdate, HorseResponse, HorseListResponse
+from auth import require_permission, get_current_user
 
 router = APIRouter(prefix="/api/horses", tags=["horses"])
 
 
 @router.post("", response_model=HorseListResponse)
-def create_horse(horse_data: HorseCreate, db: Session = Depends(get_db)):
+def create_horse(
+    horse_data: HorseCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("horses", "create"))
+):
     horse = Horse(**horse_data.model_dump())
     db.add(horse)
     db.commit()
@@ -18,7 +23,11 @@ def create_horse(horse_data: HorseCreate, db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=list[HorseListResponse])
-def list_horses(status: Optional[str] = None, db: Session = Depends(get_db)):
+def list_horses(
+    status: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("horses", "list"))
+):
     query = db.query(Horse)
     if status:
         query = query.filter(Horse.status == status)
@@ -26,7 +35,11 @@ def list_horses(status: Optional[str] = None, db: Session = Depends(get_db)):
 
 
 @router.get("/{horse_id}", response_model=HorseResponse)
-def get_horse(horse_id: int, db: Session = Depends(get_db)):
+def get_horse(
+    horse_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("horses", "get"))
+):
     horse = db.query(Horse).filter(Horse.id == horse_id).first()
     if not horse:
         raise HTTPException(status_code=404, detail="马匹不存在")
@@ -34,7 +47,12 @@ def get_horse(horse_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{horse_id}", response_model=HorseListResponse)
-def update_horse(horse_id: int, horse_data: HorseUpdate, db: Session = Depends(get_db)):
+def update_horse(
+    horse_id: int,
+    horse_data: HorseUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("horses", "update"))
+):
     horse = db.query(Horse).filter(Horse.id == horse_id).first()
     if not horse:
         raise HTTPException(status_code=404, detail="马匹不存在")
@@ -47,7 +65,11 @@ def update_horse(horse_id: int, horse_data: HorseUpdate, db: Session = Depends(g
 
 
 @router.delete("/{horse_id}")
-def delete_horse(horse_id: int, db: Session = Depends(get_db)):
+def delete_horse(
+    horse_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("horses", "delete"))
+):
     horse = db.query(Horse).filter(Horse.id == horse_id).first()
     if not horse:
         raise HTTPException(status_code=404, detail="马匹不存在")

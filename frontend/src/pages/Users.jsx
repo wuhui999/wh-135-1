@@ -3,6 +3,7 @@ import { Table, Button, Space, Tag, Modal, Form, Input, Select, message, Tabs } 
 import { PlusOutlined, EditOutlined, KeyOutlined } from '@ant-design/icons'
 import { usersApi } from '../api'
 import dayjs from 'dayjs'
+import { hasPermission, getUserRole } from '../utils/permissions.js'
 
 function Users() {
   const [data, setData] = useState([])
@@ -10,6 +11,10 @@ function Users() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form] = Form.useForm()
+
+  const role = getUserRole()
+  const canCreate = hasPermission(role, 'users', 'create')
+  const canUpdate = hasPermission(role, 'users', 'update')
 
   const roleMap = {
     admin: { text: '管理员', color: 'red' },
@@ -104,7 +109,9 @@ function Users() {
         {
           title: '操作', key: 'actions', width: 120, fixed: 'right',
           render: (_, record) => (
-            <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>编辑</Button>
+            canUpdate ? (
+              <Button size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>编辑</Button>
+            ) : null
           ),
         },
       ],

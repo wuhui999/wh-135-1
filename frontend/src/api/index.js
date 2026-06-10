@@ -5,13 +5,42 @@ const api = axios.create({
   timeout: 10000,
 })
 
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  (error) => Promise.reject(error)
+)
+
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token')
+      localStorage.removeItem('currentUser')
+      window.location.href = '/login'
+    }
     const message = error.response?.data?.detail || error.message || '请求失败'
     return Promise.reject(new Error(message))
   }
 )
+
+export const setAuthToken = (token) => {
+  if (token) {
+    localStorage.setItem('token', token)
+  } else {
+    localStorage.removeItem('token')
+  }
+}
+
+export const clearAuthToken = () => {
+  localStorage.removeItem('token')
+  localStorage.removeItem('currentUser')
+}
 
 export const usersApi = {
   list: (role) => api.get('/users', { params: { role } }),

@@ -5,6 +5,7 @@ from typing import Optional
 from database import get_db
 from models import Booking, Schedule, Horse, RestPeriod, User
 from schemas import BookingCreate, BookingUpdate, BookingResponse
+from auth import require_permission, get_current_user
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
@@ -92,7 +93,14 @@ def _build_booking_response(booking: Booking, db: Session) -> dict:
 
 
 @router.post("", response_model=BookingResponse)
-def create_booking(booking_data: BookingCreate, db: Session = Depends(get_db)):
+def create_booking(
+    booking_data: BookingCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("bookings", "create"))
+):
+    if current_user.role == "member" and booking_data.member_id != current_user.id:
+        raise HTTPException(status_code=403, detail="会员只能为自己预约")
+
     schedule, horse, member = _validate_rider_match(
         db, booking_data.schedule_id, booking_data.member_id
     )
@@ -115,10 +123,13 @@ def create_booking(booking_data: BookingCreate, db: Session = Depends(get_db)):
 def list_bookings(
     member_id: Optional[int] = None,
     schedule_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("bookings", "list"))
 ):
     query = db.query(Booking)
-    if member_id:
+    if current_user.role == "member":
+        query = query.filter(Booking.member_id == current_user.id)
+    elif member_id:
         query = query.filter(Booking.member_id == member_id)
     if schedule_id:
         query = query.filter(Booking.schedule_id == schedule_id)
@@ -131,18 +142,31 @@ def list_bookings(
 
 
 @router.get("/{booking_id}", response_model=BookingResponse)
-def get_booking(booking_id: int, db: Session = Depends(get_db)):
+def get_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("bookings", "get"))
+):
     booking = db.query(Booking).filter(Booking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="预订不存在")
+    if current_user.role == "member" and booking.member_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权查看他人的预约")
     return _build_booking_response(booking, db)
 
 
 @router.put("/{booking_id}", response_model=BookingResponse)
-def update_booking(booking_id: int, booking_data: BookingUpdate, db: Session = Depends(get_db)):
+def update_booking(
+    booking_id: int,
+    booking_data: BookingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("bookings", "update"))
+):
     booking = db.query(Booking).filter(Booking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="预订不存在")
+    if current_user.role == "member" and booking.member_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权修改他人的预约")
 
     update_data = booking_data.model_dump(exclude_unset=True)
 
